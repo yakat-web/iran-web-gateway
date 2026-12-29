@@ -1,0 +1,11 @@
+# Secrets and runtime data — never commit
+.secrets.json
+.token
+*.env
+bale-config.php
+queue.jsonl
+counter.json
+state.json
+deploy/
+__pycache__/
+*.pyc

@@ -1,0 +1,12 @@
+[Unit]
+Description=Iran Web Gateway
+After=network.target
+
+[Service]
+EnvironmentFile=/etc/iran-gateway.env
+ExecStart=/usr/bin/python3 /opt/iran-gateway.py
+Restart=always
+User=nobody
+
+[Install]
+WantedBy=multi-user.target
