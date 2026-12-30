@@ -20,10 +20,12 @@ server's IP.
 1. **fetch** — JSON API for scripts and scheduled checks (version checks,
    downloads, page reads). Token-authenticated, returns status/headers and a
    base64 body.
-2. **browse** — for a cloud browser: open the gateway URL, it fetches the
-   page from Iran and rewrites links so navigation stays behind the gateway.
-   Target-site cookies are kept server-side, so logins can work. Heavily
-   JavaScript-driven sites may be incomplete.
+2. **browse** — for a cloud browser: open the gateway browse URL
+   (`…/gateway.php?action=browse` or `…/browse`), enter the token in the
+   POST login form (it is never put in a URL), then navigate; links are
+   rewritten so navigation stays behind the gateway. Target-site cookies
+   are kept server-side, so logins can work. Heavily JavaScript-driven
+   sites may be incomplete.
 
 ## Option A: shared hosting (cPanel) — simplest
 
@@ -37,9 +39,13 @@ server's IP.
 5. Client: `IRAN_GATEWAY_URL=https://gw.example.ir/gateway.php
    IRAN_GATEWAY_TOKEN=… python3 client/iran_fetch.py https://example.ir/`
 
-Optional extra locks (env): `IRAN_GATEWAY_ALLOW_CIDR=104.29.192.0/20`
-restricts callers to an IP range (that range was Muse's cloud egress when
-observed 2026-12-29 — verify your own agent's egress first).
+Optional extra locks (env, both editions):
+`IRAN_GATEWAY_ALLOW_CIDR=104.29.192.0/20,87.81.224.0/19` restricts callers
+to comma-separated IP ranges (IPv4 and/or IPv6). Agent egress ranges change
+over time — measure your own agent's egress first (a health request with a
+correct token header reports `remote_addr`) and re-check periodically
+instead of copying someone else's range. `IRAN_GATEWAY_MAX_BODY` caps
+response size in bytes (default 32 MiB).
 `IRAN_GATEWAY_ALLOW_MEDU=1` enables a narrow exception for `*.medu.ir`, which
 resolves to a private range on Iranian resolvers. Off by default.
 
@@ -53,7 +59,8 @@ sudo chmod 600 /etc/iran-gateway.env
 
 systemd unit and Caddy reverse-proxy examples are in `deploy-examples/`.
 The Python server binds `127.0.0.1:8080`; put TLS (Caddy/nginx) in front.
-Client URL is then `https://gw.example.ir` (no `.php` suffix).
+Client URL is then `https://gw.example.ir` (no `.php` suffix). Tokens
+shorter than 32 chars are rejected in both editions.
 
 ## Giving it to your agent
 
@@ -64,11 +71,17 @@ blocks foreign IPs → wrong token is rejected.
 
 ## Security
 
-- No token, no service. Use a long random token; rotate by changing it on the
-  server and in the agent's secret store.
+- No token, no service. Use a long random token (≥32 chars in both
+  editions); rotate by changing it on the server and in the agent's secret
+  store.
 - SSRF guard: targets resolving to private/reserved IPs are blocked
-  (exceptions above are opt-in and narrow).
-- Logs do not record URLs or tokens.
+  (exceptions above are opt-in and narrow). The host is resolved and
+  validated once and the connection is pinned to a validated IP, so DNS
+  rebinding cannot swap in a private address between check and connect.
+- The token is never put in a URL (headers, JSON body, or the browse POST
+  login form), so it does not land in web-server access logs or browser
+  history. Browse *target* URLs do travel in the query string and may
+  appear in your web server's access logs — treat those logs accordingly.
 - Do not publish your gateway address. Anyone with the token sends requests
   from your server's IP — treat it like a password, and use a host whose IP
   reputation you can afford. Kill switch: delete `gateway.php` (or stop the

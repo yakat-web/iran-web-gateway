@@ -28,8 +28,10 @@ Human overview: README.md / README.fa.md. Architecture: docs/ARCHITECTURE.md.
 - [ ] Token generated (`openssl rand -hex 32`), set server-side, and given to
       you only through secure entry / secret store.
 - [ ] Optional caller-IP lock: first measure your own egress IP/range over
-      several requests, then set `IRAN_GATEWAY_ALLOW_CIDR` (PHP edition).
-      Do not copy someone else's range blindly.
+      several requests (health with a correct token header reports
+      `remote_addr`), then set `IRAN_GATEWAY_ALLOW_CIDR` (both editions,
+      comma-separated ranges). Egress ranges change over time — re-measure
+      periodically; do not copy someone else's range blindly.
 - [ ] Health: `?action=health` (PHP) or `/health` (Python) → `{"ok":true}`.
 - [ ] Exit IP: fetch an IP-echo URL through the gateway; confirm it is the
       Iranian server's IP, not yours.
@@ -43,9 +45,14 @@ Human overview: README.md / README.fa.md. Architecture: docs/ARCHITECTURE.md.
 
 - Client: `client/iran_fetch.py` with `IRAN_GATEWAY_URL` + `IRAN_GATEWAY_TOKEN`
   in env. URL ending `.php` → PHP edition endpoint; otherwise `/fetch`.
-- Browse mode: open `…/gateway.php?action=browse&u=<url>&k=<token>` once
-  (PHP) or `/browse?u=<url>&t=<token>` (Python); session cookie carries auth
-  after that. The token appears in that first URL — treat the link as secret.
+- Browse mode: open `…/gateway.php?action=browse` (PHP) or `/browse`
+  (Python) and enter the token in the POST login form; the session cookie
+  carries auth after that. Never put the token in a URL. Browse target
+  URLs do appear in the query string and may land in web-server access
+  logs.
+- Token must be at least 32 chars in both editions. Response size is
+  capped by `IRAN_GATEWAY_MAX_BODY` (default 32 MiB).
 - On 401: token mismatch or caller-IP lock. On 502: target fetch failed —
-  check `?action=dns&host=…&k=…` (PHP) to see resolution/public verdict.
+  check `?action=dns&host=…` with the token in a header (PHP) to see the
+  resolution/public verdict.
 - Rotate the token if it ever appears in chat, a log, or a shared link.

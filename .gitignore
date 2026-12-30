@@ -2,10 +2,5 @@
 .secrets.json
 .token
 *.env
-bale-config.php
-queue.jsonl
-counter.json
-state.json
-deploy/
 __pycache__/
 *.pyc

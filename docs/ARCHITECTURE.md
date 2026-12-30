@@ -15,19 +15,25 @@ while target (Iranian) sites block its foreign IP. Checked and rejected:
 ## Components
 
 - `server/gateway.php` — single-file shared-hosting edition (PHP 8.1+, cURL):
-  `?action=health|fetch|browse|dns`, token auth, optional caller-CIDR lock,
-  SSRF guard with opt-in narrow exceptions, link rewriting + server-side
-  cookie jar for browse mode.
+  `?action=health|fetch|browse|dns`, header/form token auth (never in a
+  URL), optional comma-separated caller-CIDR lock, SSRF guard with opt-in
+  narrow exceptions, DNS-pinned connections (`CURLOPT_RESOLVE`), response
+  size cap, link rewriting + server-side cookie jar for browse mode.
 - `server/gateway.py` — dependency-free VPS edition: `/health`, `/fetch`,
-  `/browse`, signed session cookie, same SSRF policy.
+  `/browse`, POST login form + signed session cookie with TTL/cap, same
+  auth, CIDR lock, SSRF and DNS-pinning policy.
 - `client/iran_fetch.py` — fetch client for scripts/cron (curl under the
   hood; urllib can hit IncompleteRead through some egress proxies).
 
 ## Invariants
 
-- Token required everywhere except health; ≥32 chars (PHP edition).
-- Private/reserved target IPs blocked; exceptions opt-in and narrow.
-- No URLs or tokens in logs.
+- Token required everywhere except health; ≥32 chars in both editions.
+- Private/reserved target IPs blocked (incl. CGNAT and IPv4-mapped IPv6);
+  exceptions opt-in and narrow. Connections are pinned to a validated IP
+  (anti DNS-rebinding) in both editions.
+- The token never travels in a URL, so it stays out of access logs and
+  browser history; browse target URLs may appear in access logs.
+- Responses are capped (`IRAN_GATEWAY_MAX_BODY`, default 32 MiB).
 - Kill switch is deletion of one file / stopping one service.
 
 ## Verification checklist
